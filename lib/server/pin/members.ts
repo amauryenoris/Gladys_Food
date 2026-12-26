@@ -66,3 +66,9 @@ export async function resetAccess(actorUserId: string | null, memberId: string) 
   }
   return { activation_code: issued.code, expires_at: issued.expiresAt }
 }
+
+// Access is already revoked in the database; this removes the orphaned auth user.
+export async function deleteAuthUser(userId: string) {
+  const { error } = await adminClient().auth.admin.deleteUser(userId)
+  if (error) throw new Error('deleteUser failed')
+}

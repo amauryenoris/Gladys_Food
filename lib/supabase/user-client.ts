@@ -16,6 +16,15 @@ export function readBearer(request: Request) {
   return token
 }
 
+export type Actor = Awaited<ReturnType<typeof requireMember>>
+export type Role = 'admin' | 'gestor' | 'miembro' | 'colaborador'
+
+export async function requireRole(request: Request, ...roles: Role[]) {
+  const actor = await requireMember(request)
+  if (!roles.includes(actor.member.role)) throw new AppError('sin_permiso')
+  return actor
+}
+
 export async function requireMember(request: Request) {
   const token = readBearer(request)
   const client = createUserClient(token)

@@ -9,13 +9,16 @@ const families: string[] = []
 const users = new Set<string>()
 
 type Handler = (request: Request, context: never) => Promise<Response>
-type Options = { body?: unknown; token?: string; ip?: string; params?: Record<string, string> }
+type Options = {
+  body?: unknown; token?: string; ip?: string; params?: Record<string, string>
+  method?: string; query?: string; headers?: Record<string, string>
+}
 
 export async function call(handler: Handler, options: Options = {}) {
-  const headers = new Headers({ 'x-forwarded-for': options.ip ?? randomUUID() })
+  const headers = new Headers({ 'x-forwarded-for': options.ip ?? randomUUID(), ...options.headers })
   if (options.token) headers.set('authorization', `Bearer ${options.token}`)
-  const request = new Request('http://test.local', {
-    method: 'POST',
+  const request = new Request(`http://test.local/${options.query ?? ''}`, {
+    method: options.method ?? 'POST',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })

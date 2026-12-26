@@ -1,9 +1,14 @@
 import { z } from 'zod'
+import { pageQuery } from './pagination'
 import * as auth from './schemas/auth'
+import * as items from './schemas/items'
+import * as products from './schemas/products'
 import * as members from './schemas/members'
 
 type Operation = {
-  method: 'get' | 'post'
+  method: 'get' | 'post' | 'patch' | 'delete'
+  query?: z.ZodObject
+  headers?: string[]
   path: string
   summary: string
   isPublic?: boolean
@@ -20,17 +25,41 @@ const operations: Operation[] = [
   { method: 'get', path: '/api/v1/me', summary: 'Mi perfil', response: members.meResponse },
   { method: 'post', path: '/api/v1/members', summary: 'Crear un familiar', request: members.createMemberRequest, response: members.createMemberResponse, status: 201 },
   { method: 'post', path: '/api/v1/members/{id}/reset', summary: 'Restablecer un acceso', response: members.accessCode },
+  { method: 'get', path: '/api/v1/members', summary: 'Familiares', query: pageQuery, response: members.memberList },
+  { method: 'patch', path: '/api/v1/members/{id}', summary: 'Cambiar nombre o rol', request: members.updateMemberRequest, response: members.memberResponse },
+  { method: 'delete', path: '/api/v1/members/{id}', summary: 'Quitar un familiar', status: 204 },
+  { method: 'get', path: '/api/v1/products', summary: 'Catálogo', query: pageQuery, response: products.productList },
+  { method: 'post', path: '/api/v1/products', summary: 'Crear en el catálogo', request: products.createProductRequest, response: products.productResponse, status: 201 },
+  { method: 'patch', path: '/api/v1/products/{id}', summary: 'Editar el catálogo', request: products.updateProductRequest, response: products.productResponse },
+  { method: 'get', path: '/api/v1/items', summary: 'Lista', query: items.listItemsQuery, response: items.itemList },
+  { method: 'post', path: '/api/v1/items', summary: 'Agregar a la lista', headers: ['Idempotency-Key'], request: items.createItemRequest, response: items.createItemResponse, status: 201 },
+  { method: 'patch', path: '/api/v1/items/{id}', summary: 'Editar', request: items.updateItemRequest, response: items.itemResponse },
+  { method: 'delete', path: '/api/v1/items/{id}', summary: 'Borrar', status: 204 },
+  { method: 'post', path: '/api/v1/items/{id}/claim', summary: 'Reservar', response: items.itemResponse },
+  { method: 'post', path: '/api/v1/items/{id}/release', summary: 'Soltar', response: items.itemResponse },
+  { method: 'post', path: '/api/v1/items/{id}/deliver', summary: 'Confirmar entrega', response: items.itemResponse },
+  { method: 'post', path: '/api/v1/items/{id}/reorder', summary: 'Pedir de nuevo', response: items.itemResponse, status: 201 },
 ]
 
-const json = (schema: z.ZodType) => ({ 'application/json': { schema: z.toJSONSchema(schema) } })
+const json = (schema: z.ZodType) => ({ 'application/json': { schema: z.toJSONSchema(schema, { io: 'input' }) } })
 
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
-function describe({ path, summary, isPublic, request, response, status = 200 }: Operation) {
+function parameters({ path, query, headers = [] }: Operation) {
+  const inPath = path.includes('{id}') ? [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }] : []
+  const inQuery = Object.entries(query?.shape ?? {}).map(([name, schema]) => ({
+    name, in: 'query', required: false, schema: z.toJSONSchema(schema as z.ZodType, { io: 'input' }),
+  }))
+  const inHeader = headers.map((name) => ({ name, in: 'header', required: false, schema: { type: 'string', format: 'uuid' } }))
+  return [...inPath, ...inQuery, ...inHeader]
+}
+
+function describe(operation: Operation) {
+  const { summary, isPublic, request, response, status = 200 } = operation
   return {
     summary,
     security: isPublic ? [] : [{ bearer: [] }],
-    parameters: path.includes('{id}') ? [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }] : [],
+    parameters: parameters(operation),
     ...(request && { requestBody: { required: true, content: json(request) } }),
     responses: {
       [status]: { description: 'Correcto', ...(response && { content: json(response) }) },
