@@ -13,6 +13,10 @@ type ExportedOrder = {
   items: { name: string; quantity: number; unit: string; price: number | null; status: string }[]
 }
 
+export async function purchaseHistory({ client }: Actor, month: string) {
+  return unwrap(await client.rpc('purchase_history', { p_month: `${month}-01` }))
+}
+
 export async function monthlyReport({ client }: Actor, month: string) {
   return unwrap(await client.rpc('monthly_report', { p_month: `${month}-01` }))
 }

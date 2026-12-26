@@ -39,6 +39,7 @@ const operations: Operation[] = [
   { method: 'patch', path: '/api/v1/items/{id}', summary: 'Editar', request: items.updateItemRequest, response: items.itemResponse },
   { method: 'delete', path: '/api/v1/items/{id}', summary: 'Borrar', status: 204 },
   { method: 'post', path: '/api/v1/items/{id}/claim', summary: 'Reservar', response: items.itemResponse },
+  { method: 'post', path: '/api/v1/items/{id}/buy', summary: 'Marcar como comprado', response: items.itemResponse },
   { method: 'post', path: '/api/v1/items/{id}/release', summary: 'Soltar', response: items.itemResponse },
   { method: 'post', path: '/api/v1/items/{id}/deliver', summary: 'Confirmar entrega', response: items.itemResponse },
   { method: 'post', path: '/api/v1/items/{id}/reorder', summary: 'Pedir de nuevo', response: items.itemResponse, status: 201 },
@@ -48,6 +49,7 @@ const operations: Operation[] = [
   { method: 'patch', path: '/api/v1/orders/{id}', summary: 'Corregir un pedido', request: orders.updateOrderRequest, response: orders.orderResponse },
   { method: 'post', path: '/api/v1/orders/{id}/deliver', summary: 'Confirmar la entrega del pedido', response: orders.orderResponse },
   { method: 'post', path: '/api/v1/orders/{id}/cancel', summary: 'Cancelar un pedido', response: orders.orderResponse },
+  { method: 'get', path: '/api/v1/reports/history', summary: 'Historial de compras', query: reports.monthlyQuery, response: reports.purchaseHistory },
   { method: 'get', path: '/api/v1/reports/monthly', summary: 'Resumen mensual', query: reports.monthlyQuery, response: reports.monthlyReport },
   { method: 'get', path: '/api/v1/reports/monthly.csv', summary: 'Resumen mensual en CSV', query: reports.monthlyQuery, contentType: 'text/csv' },
 ]

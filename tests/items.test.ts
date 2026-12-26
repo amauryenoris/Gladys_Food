@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { GET as listItems, POST as addItem } from '@/app/api/v1/items/route'
 import { DELETE as removeItem, PATCH as editItem } from '@/app/api/v1/items/[id]/route'
+import { POST as buy } from '@/app/api/v1/items/[id]/buy/route'
 import { POST as claim } from '@/app/api/v1/items/[id]/claim/route'
 import { POST as deliver } from '@/app/api/v1/items/[id]/deliver/route'
 import { POST as release } from '@/app/api/v1/items/[id]/release/route'
@@ -186,6 +187,52 @@ describe('claiming', () => {
 
     expect(viaApi.status).toBe(404)
     expect(direct.error).not.toBeNull()
+  })
+})
+
+describe('marking as bought', () => {
+  test('buys a pending item or one you reserved, without registering an order', async () => {
+    const [free, mine] = [await add(crew.gestor.token), await add(crew.gestor.token)]
+    await act(claim, crew.miembro.token, mine.body.item.id)
+
+    const results = [await act(buy, crew.miembro.token, free.body.item.id), await act(buy, crew.miembro.token, mine.body.item.id)]
+
+    expect(results.map((result) => [result.status, result.body.item.status, result.body.item.claimed_by]))
+      .toEqual([[200, 'comprado', crew.miembro.id], [200, 'comprado', crew.miembro.id]])
+  })
+
+  test('not one reserved by someone else, not twice, and never the colaborador', async () => {
+    const { body } = await add(crew.colaborador.token)
+    await act(claim, crew.gestor.token, body.item.id)
+
+    const results = [
+      await act(buy, crew.miembro.token, body.item.id),
+      await act(buy, crew.colaborador.token, body.item.id),
+      await act(buy, other.token, body.item.id),
+      await act(buy, crew.gestor.token, body.item.id),
+      await act(buy, crew.gestor.token, body.item.id),
+    ]
+
+    expect(results.map((result) => result.status)).toEqual([409, 403, 404, 200, 409])
+  })
+
+  test('the buyer or a manager undoes a purchase marked by mistake', async () => {
+    const { body } = await add(crew.gestor.token)
+    await act(buy, crew.gestor.token, body.item.id)
+
+    const byOther = await act(release, crew.miembro.token, body.item.id)
+    const byBuyer = await act(release, crew.gestor.token, body.item.id)
+
+    expect([byOther.status, byBuyer.status]).toEqual([403, 200])
+    expect(byBuyer.body.item).toMatchObject({ status: 'falta', claimed_by: null })
+  })
+
+  test('a delivered item cannot be undone', async () => {
+    const { body } = await add(crew.gestor.token)
+    await act(buy, crew.gestor.token, body.item.id)
+    await act(deliver, crew.gestor.token, body.item.id)
+
+    expect((await act(release, crew.gestor.token, body.item.id)).status).toBe(409)
   })
 })
 

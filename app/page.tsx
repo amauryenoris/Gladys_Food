@@ -1,15 +1,17 @@
-import { readSupabaseConfig } from '@/lib/env'
-import { Checks } from './checks'
+'use client'
 
-export const dynamic = 'force-dynamic'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
+import { client } from '@/lib/web/browser'
 
-export default function Page() {
-  return (
-    <main>
-      <h1>Prueba de conexión</h1>
-      <p>✅ La página abrió.</p>
-      <noscript>Este teléfono no está ejecutando la prueba. Envía una captura.</noscript>
-      <Checks config={readSupabaseConfig()} />
-    </main>
-  )
+export default function Start() {
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!client.hasDevice()) return router.replace('/activar')
+    if (!client.hasSession()) return router.replace('/entrar')
+    router.replace(client.member()?.role === 'colaborador' ? '/agregar' : '/lista')
+  }, [router])
+
+  return <p>Cargando…</p>
 }

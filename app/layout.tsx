@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
+import './globals.css'
 
-export const metadata = { title: 'Prueba de conexión' }
+export const metadata = { title: 'Comida para la abuela' }
 export const viewport = { width: 'device-width', initialScale: 1 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <body style={{ fontFamily: 'system-ui, sans-serif', fontSize: 20, margin: 16 }}>{children}</body>
+      <body className="mx-auto max-w-md px-4 pb-12">{children}</body>
     </html>
   )
 }

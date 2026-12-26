@@ -5,6 +5,7 @@ import { POST as cancelOrder } from '@/app/api/v1/orders/[id]/cancel/route'
 import { POST as deliverOrder } from '@/app/api/v1/orders/[id]/deliver/route'
 import { POST as claim } from '@/app/api/v1/items/[id]/claim/route'
 import { POST as deliverItem } from '@/app/api/v1/items/[id]/deliver/route'
+import { POST as release } from '@/app/api/v1/items/[id]/release/route'
 import { createCrew } from './crew'
 import { activateCode, call, cleanUp, createFamily, directClient } from './helpers'
 import { act, addItem, buy, itemById } from './shopping'
@@ -167,6 +168,13 @@ describe('editing, cancelling and delivering', () => {
     expect((await itemById(crew.gestor.token, arrived.id)).status).toBe('entregado')
     expect(await itemById(crew.gestor.token, pending.id)).toMatchObject({ status: 'falta', claimed_by: null })
     expect((await buy(crew.miembro.token, [{ item_id: pending.id }])).status).toBe(201)
+  })
+
+  test('an item inside an order goes back only by cancelling the order', async () => {
+    const item = await newItem()
+    await buy(crew.gestor.token, [{ item_id: item.id }])
+
+    expect((await act(release, crew.gestor.token, item.id)).status).toBe(409)
   })
 
   test('only admin and gestor deliver a whole order', async () => {

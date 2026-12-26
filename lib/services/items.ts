@@ -46,7 +46,7 @@ export async function deleteItem({ client }: Actor, id: string) {
   throw error ? toAppError(error) : new AppError('no_disponible')
 }
 
-export type ItemAction = 'claim_item' | 'release_item' | 'deliver_item' | 'reorder_item'
+export type ItemAction = 'claim_item' | 'buy_item' | 'release_item' | 'deliver_item' | 'reorder_item'
 
 export async function changeItem({ client }: Actor, action: ItemAction, id: string) {
   return unwrap(await client.rpc(action, { p_item_id: id }))

@@ -8,6 +8,14 @@ const reportLine = z.object({
   order_id: z.uuid(), store_name: z.string(), name: z.string(), quantity: z.number(), unit: z.string(),
 })
 
+export const purchaseHistory = z.object({
+  month: z.string(),
+  data: z.array(z.object({
+    id: z.uuid(), name: z.string(), quantity: z.number(), unit: z.string(),
+    status: z.enum(['comprado', 'entregado']), bought_at: z.string(), bought_by: z.string(),
+  })),
+})
+
 export const monthlyReport = z.object({
   month: z.string(),
   order_count: z.number(),
