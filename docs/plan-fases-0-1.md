@@ -1,6 +1,6 @@
 # Plan de las fases 0 y 1
 
-Estado: propuesta, pendiente de aprobación. No hay código escrito.
+Estado: fase 0 superada (2026-12-26, también desde Cuba). Fase 1 implementada, pendiente de aprobación. `collaborator_access` se llama `member_access` porque ahora sirve a todos los roles.
 
 ## Punto de partida
 
@@ -67,19 +67,27 @@ Cambios que propongo sobre el esquema (necesitan tu aprobación):
 
 - RLS activado en todas las tablas, filtrando por la familia del miembro.
 - **El colaborador no tiene permiso de lectura sobre `items`.** RLS filtra filas, no columnas: si puede leer la fila, puede leer `claimed_by` consultando Supabase directamente. Lee y agrega mediante funciones de Postgres que devuelven solo nombre, cantidad, unidad, urgente y estado.
-- El colaborador no tiene acceso a pedidos, líneas, precios, invitaciones ni a otros miembros. Del catálogo ve solo lo necesario para los botones rápidos, sin `store_url`.
+- El colaborador no tiene acceso a pedidos, líneas, precios ni a otros miembros. Del catálogo ve solo lo necesario para los botones rápidos, sin `store_url`.
 - Las columnas de estado y reserva de `items`, y las tablas de pedidos, solo se escriben mediante funciones, para que nadie se salte las reglas yendo directo a Supabase.
 - `collaborator_access` está en el esquema `private`. Se accede por funciones que solo puede ejecutar el rol de la clave secreta.
 
-### Login por correo
+### Cambio: todos entran con PIN
 
-La web usa `signInWithOtp` y `verifyOtp`. La API valida el `Bearer` en cada petición. Por defecto las sesiones de Supabase no vencen, así que la mamá no tendrá que volver a entrar.
+No hay login por correo para nadie. Sustituye esa parte del documento original.
 
-Hace falta un **servidor SMTP propio**. Según la documentación, los proyectos gratuitos nuevos no pueden editar las plantillas con el correo incluido, y sin editarlas no se envía un código de 6 dígitos.
+- La web no habla nunca con Supabase: todo pasa por la API.
+- Las rutas son `/api/v1/auth/{activate,login,refresh,logout}`, para todos los roles.
+- El admin crea a cada familiar en **Familia** con nombre y rol, y le envía un código de activación. Desaparecen las invitaciones (`/invitations` y su tabla) y `POST /families`.
+- La familia y el primer admin se crean con un script que se ejecuta desde tu computadora e imprime el código de activación. El mismo script sirve si el admin olvida el PIN o cambia de teléfono.
+- Cambiar de rol ya no exige un correo real.
+- La prueba de "invitación vencida o usada" queda cubierta por la del código de activación.
+- No hace falta SMTP ni dominio.
+
+Conviene que haya **dos admins**, para que uno pueda restablecer al otro.
 
 ### Acceso por PIN
 
-**Crear** (`POST /collaborators`): se crea un usuario de Auth con un correo interno aleatorio, su fila en `members` y un código de un solo uso de 16 caracteres que vence en 7 días. En la base queda solo el hash. El mensaje de WhatsApp lleva el código como texto y el enlace sin él.
+**Crear** (`POST /members`): se crea un usuario de Auth con un correo interno falso (nunca se envía nada), su fila en `members` y un código de un solo uso de 16 caracteres que vence en 7 días. En la base queda solo el hash. El mensaje de WhatsApp lleva el código como texto y el enlace sin él.
 
 **Activar** (`/activate`, código y PIN): el servidor consume el código de forma atómica, guarda el PIN con Argon2id, genera la credencial de dispositivo y guarda su hash.
 
@@ -107,13 +115,11 @@ const { data: auth } = await publicClient.auth.verifyOtp({
 
 **Restablecer** (`/reset`): se crea un usuario de Auth **nuevo**, se apunta `members.user_id` a él, se borra el anterior y se genera otro código. Los tokens viejos dejan de coincidir con ningún miembro al instante y el historial se conserva. Esto también anula cualquier contraseña o correo que alguien hubiera puesto a la cuenta usando un token robado. Quitar el acceso es lo mismo sin generar código.
 
-**Cambiar de rol:** el mismo módulo asigna el correo real a la cuenta y elimina el PIN, el dispositivo y las sesiones.
-
 **PIN obvios rechazados:** un solo dígito repetido, secuencias ascendentes o descendentes y patrones como `121212` o `123123`.
 
 **Límites:** 5 fallos seguidos bloquean 15 minutos; 10 sin ningún acierto bloquean hasta que el admin restablezca. Activación: 10 intentos por IP cada hora.
 
-**En el teléfono:** la credencial se guarda en el almacenamiento del navegador. En iPhone, Safari y la app instalada no comparten almacenamiento, así que hay que instalar primero y activar dentro de la app. Borrar los datos del navegador obliga a pedir un código nuevo.
+**En el teléfono:** la credencial se guarda en el almacenamiento del navegador. El colaborador usa iPhone: Safari y la app instalada no comparten almacenamiento, así que hay que instalar primero y activar dentro de la app. Borrar los datos del navegador obliga a pedir un código nuevo.
 
 ### Pruebas de la fase 1
 
@@ -133,6 +139,5 @@ Las demás pruebas obligatorias llegan con sus endpoints. Las pantallas de login
 1. Probar el mecanismo de sesión.
 2. Base del proyecto: errores, entorno, OpenAPI.
 3. Migraciones y RLS, con sus pruebas.
-4. Login por correo en la API y `GET /me`.
-5. Acceso por PIN, con sus pruebas.
-6. Revisión de seguridad y resumen para tu aprobación.
+4. Acceso por PIN, script del primer admin y `GET /me`, con sus pruebas.
+5. Revisión de seguridad y resumen para tu aprobación.
