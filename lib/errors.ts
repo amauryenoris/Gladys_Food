@@ -36,7 +36,7 @@ export function route<Context>(handler: Handler<Context>): Handler<Context> {
       return response
     } catch (error) {
       if (error instanceof AppError) return errorResponse(error.code)
-      if (error instanceof z.ZodError) return errorResponse('datos_invalidos')
+      // A ZodError reaching this point is server misconfiguration, not caller input.
       // Only the error name: messages and bodies may carry PINs or tokens.
       console.error('Unhandled API error', error instanceof Error ? error.name : typeof error)
       return errorResponse('error_interno')
@@ -44,9 +44,15 @@ export function route<Context>(handler: Handler<Context>): Handler<Context> {
   }
 }
 
+export function parseInput<Schema extends z.ZodType>(schema: Schema, value: unknown): z.infer<Schema> {
+  const result = schema.safeParse(value)
+  if (!result.success) throw new AppError('datos_invalidos')
+  return result.data
+}
+
 export async function readBody<Schema extends z.ZodType>(request: Request, schema: Schema): Promise<z.infer<Schema>> {
   const body: unknown = await request.json().catch(() => {
     throw new AppError('datos_invalidos')
   })
-  return schema.parse(body)
+  return parseInput(schema, body)
 }
