@@ -4,6 +4,8 @@ import * as auth from './schemas/auth'
 import * as items from './schemas/items'
 import * as products from './schemas/products'
 import * as members from './schemas/members'
+import * as orders from './schemas/orders'
+import * as reports from './schemas/reports'
 
 type Operation = {
   method: 'get' | 'post' | 'patch' | 'delete'
@@ -14,6 +16,7 @@ type Operation = {
   isPublic?: boolean
   request?: z.ZodType
   response?: z.ZodType
+  contentType?: string
   status?: number
 }
 
@@ -39,6 +42,14 @@ const operations: Operation[] = [
   { method: 'post', path: '/api/v1/items/{id}/release', summary: 'Soltar', response: items.itemResponse },
   { method: 'post', path: '/api/v1/items/{id}/deliver', summary: 'Confirmar entrega', response: items.itemResponse },
   { method: 'post', path: '/api/v1/items/{id}/reorder', summary: 'Pedir de nuevo', response: items.itemResponse, status: 201 },
+  { method: 'get', path: '/api/v1/orders', summary: 'Pedidos', query: orders.listOrdersQuery, response: orders.orderList },
+  { method: 'post', path: '/api/v1/orders', summary: 'Registrar un pedido', request: orders.createOrderRequest, response: orders.orderResponse, status: 201 },
+  { method: 'get', path: '/api/v1/orders/{id}', summary: 'Ver un pedido', response: orders.orderResponse },
+  { method: 'patch', path: '/api/v1/orders/{id}', summary: 'Corregir un pedido', request: orders.updateOrderRequest, response: orders.orderResponse },
+  { method: 'post', path: '/api/v1/orders/{id}/deliver', summary: 'Confirmar la entrega del pedido', response: orders.orderResponse },
+  { method: 'post', path: '/api/v1/orders/{id}/cancel', summary: 'Cancelar un pedido', response: orders.orderResponse },
+  { method: 'get', path: '/api/v1/reports/monthly', summary: 'Resumen mensual', query: reports.monthlyQuery, response: reports.monthlyReport },
+  { method: 'get', path: '/api/v1/reports/monthly.csv', summary: 'Resumen mensual en CSV', query: reports.monthlyQuery, contentType: 'text/csv' },
 ]
 
 const json = (schema: z.ZodType) => ({ 'application/json': { schema: z.toJSONSchema(schema, { io: 'input' }) } })
@@ -48,21 +59,21 @@ const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.st
 function parameters({ path, query, headers = [] }: Operation) {
   const inPath = path.includes('{id}') ? [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }] : []
   const inQuery = Object.entries(query?.shape ?? {}).map(([name, schema]) => ({
-    name, in: 'query', required: false, schema: z.toJSONSchema(schema as z.ZodType, { io: 'input' }),
+    name, in: 'query', required: !(schema as z.ZodType).safeParse(undefined).success, schema: z.toJSONSchema(schema as z.ZodType, { io: 'input' }),
   }))
   const inHeader = headers.map((name) => ({ name, in: 'header', required: false, schema: { type: 'string', format: 'uuid' } }))
   return [...inPath, ...inQuery, ...inHeader]
 }
 
 function describe(operation: Operation) {
-  const { summary, isPublic, request, response, status = 200 } = operation
+  const { summary, isPublic, request, response, contentType, status = 200 } = operation
   return {
     summary,
     security: isPublic ? [] : [{ bearer: [] }],
     parameters: parameters(operation),
     ...(request && { requestBody: { required: true, content: json(request) } }),
     responses: {
-      [status]: { description: 'Correcto', ...(response && { content: json(response) }) },
+      [status]: { description: 'Correcto', ...(response && { content: json(response) }), ...(contentType && { content: { [contentType]: {} } }) },
       default: { description: 'Error', content: json(errorSchema) },
     },
   }
